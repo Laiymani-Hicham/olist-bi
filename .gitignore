@@ -221,3 +221,6 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Olist raw data (download from Kaggle)
+data/*.csv
