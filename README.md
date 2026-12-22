@@ -25,10 +25,10 @@ Chaîne décisionnelle complète construite sur environ 100 000 commandes réell
 
 ```mermaid
 flowchart LR
-    CSV["9 fichiers CSV<br/>(Kaggle)"] -->|chargement brut| SRC[("src")]
-    SRC -->|typage · nettoyage · dédoublonnage| STG[("staging")]
-    STG -->|clés de substitution · schéma en étoile| DW[("dw")]
-    STG -.->|lignes invalides| REJ["dw.rejets"]
+    CSV["8 fichiers CSV<br/>(Kaggle)"] -->|chargement brut| SRC[("src")]
+    SRC -->|typage · valeurs vides| STG[("staging")]
+    STG -->|contrôles · clés de substitution · étoile| DW[("dw")]
+    STG -.->|lignes invalides| REJ["dw.etl_rejects"]
     DW --> SQL["Analyses SQL"]
     DW --> PBI["Tableau de bord<br/>Power BI"]
     DW --> ML["Modèles scikit-learn"]
@@ -41,8 +41,8 @@ Une base PostgreSQL organisée en trois couches :
 | Schéma | Rôle |
 |---|---|
 | `src` | Copie fidèle des fichiers sources, sans transformation. Garantit la traçabilité et la rejouabilité. |
-| `staging` | Typage, normalisation, traduction des catégories, résolution des doublons (avis multiples, paiements multiples). |
-| `dw` | Entrepôt en étoile exploité par les analyses, le tableau de bord et le modèle prédictif. Contient aussi la table des rejets et les scores du modèle. |
+| `staging` | Données typées et valeurs vides normalisées, prêtes à alimenter l'entrepôt. Conserve aussi les paiements, au niveau commande. |
+| `dw` | Entrepôt en étoile exploité par les analyses, le tableau de bord et le modèle prédictif. Contient aussi les rejets, l'audit de chargement, les contrôles qualité et les scores du modèle. |
 
 ## Données sources
 
@@ -59,12 +59,19 @@ erDiagram
     CATEGORY_TRANSLATION ||--o{ PRODUCTS : "traduit"
 ```
 
-Points de qualité traités par l'ETL :
+Le fichier de géolocalisation fourni avec le jeu de données n'est pas utilisé.
 
-- un même client possède un identifiant par commande (`customer_id`) et un identifiant stable (`customer_unique_id`) ;
-- une commande peut comporter plusieurs articles, plusieurs paiements et plusieurs avis ;
-- dates de livraison absentes pour les commandes annulées ou non livrées ;
-- catégories de produit manquantes ou sans traduction.
+### Contrôle qualité
+
+| Défaut | Nombre | Règle de traitement |
+|---|---:|---|
+| Commandes sans date de livraison | 2 965 | Date et délais laissés à NULL |
+| Produits sans catégorie | 610 | Catégorie `Unknown` |
+| Produits dont la catégorie n'est pas traduite | 13 | Nom portugais conservé |
+| Commandes avec plusieurs avis | 547 | Avis le plus récent conservé |
+| Commandes dont le paiement diffère du total prix + port | 303 | Écart signalé, montants sources inchangés |
+
+**Réconciliation :** 112 650 lignes lues = 112 650 chargées + 0 rejetée. Le CA de l'entrepôt (13 591 643,70 R$) est égal à la somme des prix du fichier source.
 
 ## Modèle dimensionnel
 
@@ -72,15 +79,17 @@ Points de qualité traités par l'ETL :
 
 | Table | Contenu |
 |---|---|
-| `fact_ventes` | Prix, frais de port, montant, délai de livraison, retard, indicateur de retard, note |
-| `dim_date` | Dimension à rôles multiples : date d'achat, de livraison, de livraison estimée |
-| `dim_client` | Client identifié par `customer_unique_id`, ville, État |
-| `dim_vendeur` | Vendeur, ville, État |
-| `dim_produit` | Catégorie (portugais et anglais), poids, dimensions |
-| `dim_geographie` | État et grande région du Brésil, à rôles multiples : client et vendeur |
-| `dim_statut` | Statut de la commande |
+| `fact_sales` | Prix, frais de port, délai de livraison, retard, note |
+| `dim_date` | Dimension à rôles multiples : achat, livraison, livraison estimée, etc. |
+| `dim_customer` | Client réel, identifié par `customer_unique_id` |
+| `dim_seller` | Vendeur |
+| `dim_product` | Catégorie (portugais et anglais), poids, dimensions |
+| `dim_geography` | Code postal, ville, État et région du Brésil, à rôles multiples : client et vendeur |
+| `dim_order_status` | Statut de la commande |
 
-Le schéma détaillé et la justification des choix de conception sont disponibles dans [`design/`](design/).
+![Schéma en étoile](design/schema_etoile.png)
+
+Les choix de conception sont détaillés dans la [justification du schéma](design/justification.md).
 
 ## Stack technique
 
@@ -114,7 +123,7 @@ olist-bi/
    ```
 3. Créer la base, puis exécuter les scripts dans l'ordre, depuis la racine du dépôt :
    ```bash
-   createdb -U postgres olist
+   createdb -U postgres -E UTF8 -T template0 olist
    psql -U postgres -d olist -f sql/creation.sql
    psql -U postgres -d olist -f sql/etl.sql
    psql -U postgres -d olist -f sql/analyse.sql
@@ -124,9 +133,9 @@ olist-bi/
 ## Avancement
 
 - [x] Cadrage et architecture
-- [ ] Conception de l'entrepôt (schéma en étoile, grain, typologie des mesures)
-- [ ] Création et alimentation de l'entrepôt (ETL, contrôle qualité, rejets, réconciliation)
-- [ ] Analyses SQL (fenêtrage, `ROLLUP`, classements)
+- [x] Conception de l'entrepôt (schéma en étoile, grain, typologie des mesures)
+- [x] Création et alimentation de l'entrepôt (ETL, contrôle qualité, rejets, réconciliation)
+- [x] Analyses SQL (fenêtrage, `ROLLUP`, classements)
 - [ ] Tableau de bord Power BI et recommandations
 - [ ] Modèle prédictif de l'insatisfaction et réintégration des scores
 
