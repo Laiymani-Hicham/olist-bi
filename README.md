@@ -104,6 +104,28 @@ Une forêt aléatoire estime, à la livraison, le risque qu'une commande reçoiv
 - **Le retard est le premier facteur de risque** : 62 % de mécontents en cas de retard, contre 9 % sinon. Pourtant, 68 % des mécontents ont été livrés à temps.
 - **Alerter à la livraison est souvent trop tard** : 70 % des commandes en retard sont notées avant l'arrivée du colis. Le premier contact doit partir dès que la date promise est dépassée.
 
+## Tableau de bord
+
+Trois pages Power BI, de la vue d'ensemble à l'action. Fichier : [`olist_dashboard.pbix`](powerbi/olist_dashboard.pbix).
+
+### Direction
+
+Indicateurs clés comparés à leurs objectifs, évolution du chiffre d'affaires et taux de retard par État.
+
+![Page Direction](powerbi/captures/direction.png)
+
+### Opérations
+
+Effet du retard sur la note et vendeurs à surveiller. La note moyenne passe de 4,29 pour une livraison à temps à 1,70 au-delà de 7 jours de retard.
+
+![Page Opérations](powerbi/captures/operations.png)
+
+### Clients à risque
+
+Commandes signalées par le modèle prédictif, et les 50 à contacter en priorité.
+
+![Page Clients à risque](powerbi/captures/client_a_risque.png)
+
 ## Stack technique
 
 | Besoin | Outil |
@@ -153,8 +175,9 @@ olist-bi/
 - [x] Conception de l'entrepôt (schéma en étoile, grain, typologie des mesures)
 - [x] Création et alimentation de l'entrepôt (ETL, contrôle qualité, rejets, réconciliation)
 - [x] Analyses SQL (fenêtrage, `ROLLUP`, classements)
-- [ ] Tableau de bord Power BI et recommandations
 - [x] Modèle prédictif de l'insatisfaction et réintégration des scores
+- [x] Tableau de bord Power BI
+- [ ] Recommandations et rapport
 
 ## Licence des données
 
