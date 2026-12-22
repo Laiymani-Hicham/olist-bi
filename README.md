@@ -91,6 +91,19 @@ Le fichier de géolocalisation fourni avec le jeu de données n'est pas utilisé
 
 Les choix de conception sont détaillés dans la [justification du schéma](design/justification.md).
 
+## Prédire l'insatisfaction
+
+Une forêt aléatoire estime, à la livraison, le risque qu'une commande reçoive une note de 1 ou 2. Elle est entraînée sur les commandes passées jusqu'en avril 2018 et testée sur celles de mai à août 2018.
+
+| Résultat sur la période de test | Précision | Rappel | F1 |
+|---|---:|---:|---:|
+| Règle simple : retard = mécontent | 47 % | 20 % | 0,28 |
+| Arbre de décision | 31 % | 42 % | 0,35 |
+| Forêt aléatoire | 31 % | 41 % | 0,36 |
+
+- **Le retard est le premier facteur de risque** : 62 % de mécontents en cas de retard, contre 9 % sinon. Pourtant, 68 % des mécontents ont été livrés à temps.
+- **Alerter à la livraison est souvent trop tard** : 70 % des commandes en retard sont notées avant l'arrivée du colis. Le premier contact doit partir dès que la date promise est dépassée.
+
 ## Stack technique
 
 | Besoin | Outil |
@@ -108,7 +121,7 @@ olist-bi/
 ├── sql/        creation.sql · etl.sql · analyse.sql
 ├── design/     schéma en étoile et justification
 ├── powerbi/    tableau de bord et captures
-├── ml/         notebook du modèle et script d'écriture des scores
+├── ml/         notebook du modèle, requête d'apprentissage et script d'écriture des scores
 └── rapport/    rapport et support de soutenance
 ```
 
@@ -128,7 +141,11 @@ olist-bi/
    psql -U postgres -d olist -f sql/etl.sql
    psql -U postgres -d olist -f sql/analyse.sql
    ```
-4. Exécuter le notebook du dossier `ml/`, puis ouvrir le tableau de bord du dossier `powerbi/`.
+4. Calculer les scores de mécontentement et les écrire dans l'entrepôt :
+   ```bash
+   python ml/ecrire_scores.py
+   ```
+   L'analyse complète est dans [`ml/defi_mecontentement.ipynb`](ml/defi_mecontentement.ipynb).
 
 ## Avancement
 
@@ -137,7 +154,7 @@ olist-bi/
 - [x] Création et alimentation de l'entrepôt (ETL, contrôle qualité, rejets, réconciliation)
 - [x] Analyses SQL (fenêtrage, `ROLLUP`, classements)
 - [ ] Tableau de bord Power BI et recommandations
-- [ ] Modèle prédictif de l'insatisfaction et réintégration des scores
+- [x] Modèle prédictif de l'insatisfaction et réintégration des scores
 
 ## Licence des données
 
