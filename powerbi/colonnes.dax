@@ -1,0 +1,51 @@
+// OLIST BI - COLONNES CALCULÉES DU TABLEAU DE BORD
+// À créer une par une avec "Nouvelle colonne", dans la table indiquée.
+
+// Table 'dw dim_date' : premier jour du mois, pour l'axe de la courbe mensuelle.
+Mois = DATE ( 'dw dim_date'[year], 'dw dim_date'[month], 1 )
+
+// Table 'dw dim_geography' : nom de l'État, sans accents, tel qu'attendu
+// par la carte de formes "Brazil: states" de Power BI.
+Etat =
+SWITCH (
+    'dw dim_geography'[state],
+    "AC", "Acre",
+    "AL", "Alagoas",
+    "AM", "Amazonas",
+    "AP", "Amapa",
+    "BA", "Bahia",
+    "CE", "Ceara",
+    "DF", "Distrito Federal",
+    "ES", "Espirito Santo",
+    "GO", "Goias",
+    "MA", "Maranhao",
+    "MG", "Minas Gerais",
+    "MS", "Mato Grosso do Sul",
+    "MT", "Mato Grosso",
+    "PA", "Para",
+    "PB", "Paraiba",
+    "PE", "Pernambuco",
+    "PI", "Piaui",
+    "PR", "Parana",
+    "RJ", "Rio de Janeiro",
+    "RN", "Rio Grande do Norte",
+    "RO", "Rondonia",
+    "RR", "Roraima",
+    "RS", "Rio Grande do Sul",
+    "SC", "Santa Catarina",
+    "SE", "Sergipe",
+    "SP", "Sao Paulo",
+    "TO", "Tocantins"
+)
+
+// Table 'dw fact_sales' : tranche de retard, vide si la commande n'est pas livrée.
+// Les libellés commencent par un chiffre pour rester dans l'ordre sur les graphiques.
+Tranche de retard =
+SWITCH (
+    TRUE (),
+    ISBLANK ( 'dw fact_sales'[delay_days] ), BLANK (),
+    'dw fact_sales'[delay_days] <= 0, "0 jour (à temps)",
+    'dw fact_sales'[delay_days] <= 3, "1 à 3 jours",
+    'dw fact_sales'[delay_days] <= 7, "4 à 7 jours",
+    "8 jours ou plus"
+)

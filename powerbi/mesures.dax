@@ -1,0 +1,131 @@
+// OLIST BI - MESURES DU TABLEAU DE BORD
+// À exécuter dans la vue de requête DAX, puis "Mettre à jour le modèle".
+// Les mesures de livraison et de satisfaction sont calculées une fois par commande,
+// car le délai, le retard et la note sont répétés sur chaque article.
+
+DEFINE
+    // Ventes
+    MEASURE 'dw fact_sales'[CA] =
+        SUM ( 'dw fact_sales'[price] )
+
+    MEASURE 'dw fact_sales'[Nb commandes] =
+        DISTINCTCOUNT ( 'dw fact_sales'[order_id] )
+
+    MEASURE 'dw fact_sales'[Panier moyen] =
+        DIVIDE ( [CA], [Nb commandes] )
+
+    // Livraison
+    MEASURE 'dw fact_sales'[Commandes livrées] =
+        CALCULATE ( [Nb commandes], NOT ISBLANK ( 'dw fact_sales'[delay_days] ) )
+
+    MEASURE 'dw fact_sales'[Commandes en retard] =
+        CALCULATE ( [Nb commandes], 'dw fact_sales'[delay_days] > 0 )
+
+    MEASURE 'dw fact_sales'[Taux de retard] =
+        // COALESCE affiche 0 % quand toutes les commandes livrées sont à l'heure.
+        DIVIDE ( COALESCE ( [Commandes en retard], 0 ), [Commandes livrées] )
+
+    MEASURE 'dw fact_sales'[Délai moyen] =
+        AVERAGEX (
+            VALUES ( 'dw fact_sales'[order_id] ),
+            CALCULATE ( MAX ( 'dw fact_sales'[delivery_delay_days] ) )
+        )
+
+    // Satisfaction
+    MEASURE 'dw fact_sales'[Note moyenne] =
+        AVERAGEX (
+            VALUES ( 'dw fact_sales'[order_id] ),
+            CALCULATE ( MAX ( 'dw fact_sales'[review_score] ) )
+        )
+
+    // Objectifs de la direction
+    // CA : moyenne mensuelle de 2017, multipliée par le nombre de mois affichés.
+    MEASURE 'dw fact_sales'[Objectif CA] =
+        VAR NbMois =
+            COUNTROWS (
+                SUMMARIZE ( 'dw fact_sales', 'dw dim_date'[year], 'dw dim_date'[month] )
+            )
+        VAR Moyenne2017 =
+            DIVIDE (
+                CALCULATE ( [CA], ALL ( 'dw dim_date' ), 'dw dim_date'[year] = 2017 ),
+                12
+            )
+        RETURN
+            Moyenne2017 * NbMois
+
+    MEASURE 'dw fact_sales'[Objectif panier] = 140
+
+    MEASURE 'dw fact_sales'[Objectif retard] = 0.05
+
+    MEASURE 'dw fact_sales'[Objectif note] = 4.2
+
+    // Couleurs d'alerte
+    // Vert : objectif atteint. Orange : moins de 5 % d'écart. Rouge : au-delà.
+    MEASURE 'dw fact_sales'[Couleur CA] =
+        SWITCH (
+            TRUE (),
+            [CA] >= [Objectif CA], "#1B7F3B",
+            [CA] >= 0.95 * [Objectif CA], "#B45F06",
+            "#C62828"
+        )
+
+    MEASURE 'dw fact_sales'[Couleur panier] =
+        SWITCH (
+            TRUE (),
+            [Panier moyen] >= [Objectif panier], "#1B7F3B",
+            [Panier moyen] >= 0.95 * [Objectif panier], "#B45F06",
+            "#C62828"
+        )
+
+    MEASURE 'dw fact_sales'[Couleur retard] =
+        SWITCH (
+            TRUE (),
+            [Taux de retard] <= [Objectif retard], "#1B7F3B",
+            [Taux de retard] <= 1.05 * [Objectif retard], "#B45F06",
+            "#C62828"
+        )
+
+    MEASURE 'dw fact_sales'[Couleur note] =
+        SWITCH (
+            TRUE (),
+            [Note moyenne] >= [Objectif note], "#1B7F3B",
+            [Note moyenne] >= 0.95 * [Objectif note], "#B45F06",
+            "#C62828"
+        )
+
+    // Clients à risque (scores du modèle prédictif)
+    MEASURE 'dw fact_sales'[Commandes à risque] =
+        CALCULATE ( [Nb commandes], 'dw score_mecontentement'[predicted_class] = 1 )
+
+    // CROSSFILTER permet aux filtres État et Catégorie d'atteindre la table des scores.
+    MEASURE 'dw fact_sales'[Score de risque] =
+        CALCULATE (
+            MAX ( 'dw score_mecontentement'[probability] ),
+            CROSSFILTER (
+                'dw fact_sales'[order_id],
+                'dw score_mecontentement'[order_id],
+                BOTH
+            )
+        )
+
+    MEASURE 'dw fact_sales'[Retard (jours)] =
+        MAX ( 'dw fact_sales'[delay_days] )
+
+EVALUATE
+ROW (
+    "CA", [CA],
+    "Nb commandes", [Nb commandes],
+    "Panier moyen", [Panier moyen],
+    "Commandes livrées", [Commandes livrées],
+    "Commandes en retard", [Commandes en retard],
+    "Taux de retard", [Taux de retard],
+    "Délai moyen", [Délai moyen],
+    "Note moyenne", [Note moyenne],
+    "Objectif CA", [Objectif CA],
+    "Couleur CA", [Couleur CA],
+    "Couleur panier", [Couleur panier],
+    "Couleur retard", [Couleur retard],
+    "Couleur note", [Couleur note],
+    "Commandes à risque", [Commandes à risque],
+    "Score de risque", [Score de risque]
+)
