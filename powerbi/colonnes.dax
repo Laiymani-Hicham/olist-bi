@@ -49,3 +49,7 @@ SWITCH (
     'dw fact_sales'[delay_days] <= 7, "4 à 7 jours",
     "8 jours ou plus"
 )
+
+// Table 'dw score_mecontentement' : le client avait-il déjà répondu à l'enquête à la livraison ?
+Suivi =
+IF ( 'dw score_mecontentement'[already_reviewed], "Déjà noté", "Pas encore noté" )

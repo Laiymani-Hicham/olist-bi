@@ -209,7 +209,10 @@ CREATE TABLE dw.score_mecontentement (
   probability numeric(8,7) NOT NULL CHECK(probability BETWEEN 0 AND 1),
   predicted_class integer NOT NULL CHECK(predicted_class IN (0,1)),
   calculation_date timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY(order_id, calculation_date)
+  -- True when the customer had already answered the survey before receiving the parcel.
+  already_reviewed boolean NOT NULL DEFAULT false,
+  -- One current score per order. No foreign key: order_id is not unique in fact_sales.
+  PRIMARY KEY(order_id)
 );
 
 CREATE INDEX ix_fact_purchase_date ON dw.fact_sales(purchase_date_key);

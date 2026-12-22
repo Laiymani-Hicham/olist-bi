@@ -59,10 +59,15 @@ def charger_commandes(moteur):
 
 
 def decouper(commandes):
-    """Sépare les commandes notées en apprentissage (anciennes) et test (récentes)."""
+    """Sépare les clients encore contactables en apprentissage (anciens) et test (récents).
+
+    Les commandes sans avis n'ont pas de cible. Celles notées avant l'arrivée du colis sont
+    écartées : à la livraison, leur avis ne peut plus être évité.
+    """
     notees = commandes.dropna(subset=["mecontent"]).astype({"mecontent": int})
-    ancien = notees["date_achat"] < DATE_COUPURE
-    return notees[ancien], notees[~ancien]
+    contactables = notees[~notees["deja_note"]]
+    ancien = contactables["date_achat"] < DATE_COUPURE
+    return contactables[ancien], contactables[~ancien]
 
 
 def _pipeline(classifieur):

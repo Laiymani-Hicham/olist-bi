@@ -31,14 +31,28 @@ DEFINE
             CALCULATE ( MAX ( 'dw fact_sales'[delivery_delay_days] ) )
         )
 
+    // Moyenne sur les commandes en retard uniquement : les livraisons en avance
+    // ont un retard négatif et masqueraient les retards réels.
+    MEASURE 'dw fact_sales'[Retard moyen] =
+        AVERAGEX (
+            CALCULATETABLE (
+                VALUES ( 'dw fact_sales'[order_id] ),
+                'dw fact_sales'[delay_days] > 0
+            ),
+            CALCULATE ( MAX ( 'dw fact_sales'[delay_days] ) )
+        )
+
     // Satisfaction
+    MEASURE 'dw fact_sales'[Commandes notées] =
+        CALCULATE ( [Nb commandes], NOT ISBLANK ( 'dw fact_sales'[review_score] ) )
+
     MEASURE 'dw fact_sales'[Note moyenne] =
         AVERAGEX (
             VALUES ( 'dw fact_sales'[order_id] ),
             CALCULATE ( MAX ( 'dw fact_sales'[review_score] ) )
         )
 
-    // Objectifs de la direction
+    // Objectifs proposés par l'équipe projet, à valider par la direction
     // CA : moyenne mensuelle de 2017, multipliée par le nombre de mois affichés.
     MEASURE 'dw fact_sales'[Objectif CA] =
         VAR NbMois =
@@ -97,6 +111,14 @@ DEFINE
     MEASURE 'dw fact_sales'[Commandes à risque] =
         CALCULATE ( [Nb commandes], 'dw score_mecontentement'[predicted_class] = 1 )
 
+    // Commandes à risque dont le client n'avait pas encore répondu à l'enquête à la livraison.
+    MEASURE 'dw fact_sales'[Commandes à contacter] =
+        CALCULATE (
+            [Nb commandes],
+            'dw score_mecontentement'[predicted_class] = 1,
+            'dw score_mecontentement'[already_reviewed] = FALSE ()
+        )
+
     // CROSSFILTER permet aux filtres État et Catégorie d'atteindre la table des scores.
     MEASURE 'dw fact_sales'[Score de risque] =
         CALCULATE (
@@ -108,8 +130,41 @@ DEFINE
             )
         )
 
+    MEASURE 'dw fact_sales'[Classe prédite] =
+        VAR Classe =
+            CALCULATE (
+                MAX ( 'dw score_mecontentement'[predicted_class] ),
+                CROSSFILTER (
+                    'dw fact_sales'[order_id],
+                    'dw score_mecontentement'[order_id],
+                    BOTH
+                )
+            )
+        RETURN
+            SWITCH ( Classe, 1, "Mécontent", 0, "Non mécontent" )
+
+    // Au niveau d'une commande : retard de cette commande.
     MEASURE 'dw fact_sales'[Retard (jours)] =
         MAX ( 'dw fact_sales'[delay_days] )
+
+    // Une commande répartie entre plusieurs vendeurs est un signal de risque fort.
+    MEASURE 'dw fact_sales'[Nb vendeurs] =
+        DISTINCTCOUNT ( 'dw fact_sales'[seller_key] )
+
+    // Catégorie de l'article le plus cher, comme dans la table d'apprentissage.
+    MEASURE 'dw fact_sales'[Catégorie principale] =
+        IF (
+            HASONEVALUE ( 'dw fact_sales'[order_id] ),
+            MAXX (
+                TOPN (
+                    1,
+                    'dw fact_sales',
+                    'dw fact_sales'[price], DESC,
+                    'dw fact_sales'[order_item_id], ASC
+                ),
+                RELATED ( 'dw dim_product'[product_category_name_english] )
+            )
+        )
 
 EVALUATE
 ROW (
@@ -120,12 +175,15 @@ ROW (
     "Commandes en retard", [Commandes en retard],
     "Taux de retard", [Taux de retard],
     "Délai moyen", [Délai moyen],
+    "Retard moyen", [Retard moyen],
     "Note moyenne", [Note moyenne],
+    "Commandes notées", [Commandes notées],
     "Objectif CA", [Objectif CA],
     "Couleur CA", [Couleur CA],
     "Couleur panier", [Couleur panier],
     "Couleur retard", [Couleur retard],
     "Couleur note", [Couleur note],
     "Commandes à risque", [Commandes à risque],
+    "Commandes à contacter", [Commandes à contacter],
     "Score de risque", [Score de risque]
 )

@@ -93,16 +93,17 @@ Les choix de conception sont détaillés dans la [justification du schéma](desi
 
 ## Prédire l'insatisfaction
 
-Une forêt aléatoire estime, à la livraison, le risque qu'une commande reçoive une note de 1 ou 2. Elle est entraînée sur les commandes passées jusqu'en avril 2018 et testée sur celles de mai à août 2018.
+Une forêt aléatoire estime, à la livraison, le risque qu'une commande reçoive une note de 1 ou 2. Elle porte sur les clients **encore contactables**, qui n'ont pas répondu à l'enquête avant de recevoir leur colis. Elle est entraînée sur les commandes passées jusqu'en avril 2018 et testée sur celles de mai à août 2018, où 8,5 % de ces clients sont mécontents.
 
 | Résultat sur la période de test | Précision | Rappel | F1 |
 |---|---:|---:|---:|
-| Règle simple : retard = mécontent | 47 % | 20 % | 0,28 |
-| Arbre de décision | 31 % | 42 % | 0,35 |
-| Forêt aléatoire | 31 % | 41 % | 0,36 |
+| Règle simple : retard = mécontent | 15 % | 3 % | 0,05 |
+| Arbre de décision | 20 % | 34 % | 0,25 |
+| Forêt aléatoire | 19 % | 35 % | 0,24 |
 
-- **Le retard est le premier facteur de risque** : 62 % de mécontents en cas de retard, contre 9 % sinon. Pourtant, 68 % des mécontents ont été livrés à temps.
-- **Alerter à la livraison est souvent trop tard** : 70 % des commandes en retard sont notées avant l'arrivée du colis. Le premier contact doit partir dès que la date promise est dépassée.
+- **Le score sert à prioriser** : parmi les 5 % de clients les plus à risque, 31 % sont réellement mécontents, soit 3,7 fois plus qu'au hasard. Sur 4 411 commandes signalées, 3 858 sont encore contactables.
+- **Plusieurs vendeurs, plus de risque** : 43 % de mécontents quand la commande est répartie entre plusieurs vendeurs, contre 8 % sinon.
+- **En cas de retard, il faut agir avant la livraison** : 62 % de mécontents, contre 9 % à temps, et 70 % de ces commandes sont notées avant l'arrivée du colis. Le premier contact doit partir dès que la date promise est dépassée.
 
 ## Tableau de bord
 
@@ -110,7 +111,7 @@ Trois pages Power BI, de la vue d'ensemble à l'action. Fichier : [`olist_dashbo
 
 ### Direction
 
-Indicateurs clés comparés à leurs objectifs, évolution du chiffre d'affaires et taux de retard par État.
+Indicateurs clés comparés à des objectifs proposés par l'équipe projet, évolution du chiffre d'affaires et taux de retard par État. La période et les définitions sont affichées sur la page.
 
 ![Page Direction](powerbi/captures/direction.png)
 
@@ -122,7 +123,7 @@ Effet du retard sur la note et vendeurs à surveiller. La note moyenne passe de 
 
 ### Clients à risque
 
-Commandes signalées par le modèle prédictif, et les 50 à contacter en priorité.
+Commandes signalées par le modèle prédictif, nombre de clients encore à contacter, et les 50 commandes au score le plus élevé parmi celles qui n'étaient pas notées à la livraison. La liste se filtre par État et par catégorie.
 
 ![Page Clients à risque](powerbi/captures/client_a_risque.png)
 
@@ -144,7 +145,8 @@ olist-bi/
 ├── design/     schéma en étoile et justification
 ├── powerbi/    tableau de bord et captures
 ├── ml/         notebook du modèle, requête d'apprentissage et script d'écriture des scores
-└── rapport/    rapport et support de soutenance
+├── rapport/    rapport et support de soutenance
+└── requirements.txt   dépendances Python
 ```
 
 ## Reproduire le projet
@@ -154,7 +156,7 @@ olist-bi/
 1. Télécharger le [jeu de données](https://www.kaggle.com/datasets/olistbr/brazilian-ecommerce) et placer les fichiers CSV dans `data/`.
 2. Installer les dépendances Python :
    ```bash
-   pip install pandas scikit-learn sqlalchemy psycopg2-binary matplotlib jupyter
+   pip install -r requirements.txt
    ```
 3. Créer la base, puis exécuter les scripts dans l'ordre, depuis la racine du dépôt :
    ```bash
@@ -168,6 +170,11 @@ olist-bi/
    python ml/ecrire_scores.py
    ```
    L'analyse complète est dans [`ml/defi_mecontentement.ipynb`](ml/defi_mecontentement.ipynb).
+5. Ouvrir [`powerbi/olist_dashboard.pbix`](powerbi/olist_dashboard.pbix) dans Power BI Desktop et actualiser les données. Si le message « A cyclic reference was encountered » s'affiche, relancer l'actualisation.
+
+Le mot de passe PostgreSQL est demandé à l'exécution et n'est jamais enregistré. Pour une autre configuration, définir les variables d'environnement `PGHOST` (`localhost`), `PGPORT` (`5432`), `PGUSER` (`postgres`) et `PGDATABASE` (`olist`).
+
+> `creation.sql` supprime et recrée le schéma `dw`, scores compris. Pour actualiser seulement les scores, relancer `ml/ecrire_scores.py`.
 
 ## Avancement
 
