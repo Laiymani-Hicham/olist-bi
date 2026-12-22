@@ -8,7 +8,9 @@
 
 **Dates.** Une seule dimension `dim_date` joue plusieurs rôles grâce à des clés étrangères distinctes (achat, livraison, date estimée, etc.). La clé reste NULL si l'événement n'a pas eu lieu.
 
-**Client et géographie.** `dim_customer` contient une ligne par `customer_unique_id`, car `customer_id` change à chaque commande (99 441 identifiants pour 96 096 clients). La géographie est reliée directement aux faits, avec un rôle client et un rôle vendeur : l'étoile reste pure et chaque vente conserve l'adresse du moment, même si le client déménage.
+**Client.** `dim_customer` contient une ligne par `customer_id`, l'identifiant propre à chaque commande, et conserve `customer_unique_id` pour reconnaître la personne (99 441 identifiants pour 96 096 clients). Chaque commande garde ainsi l'adresse du moment, même si le client déménage. Pour compter des clients, il faut compter les `customer_unique_id` distincts.
+
+**Géographie.** `dim_geography` est reliée directement aux faits, avec un rôle client et un rôle vendeur : les analyses par État n'ont besoin que d'une jointure. Les dimensions client et vendeur portent aussi une clé vers `dim_geography`, qui décrit leur adresse. Ce lien entre dimensions forme une petite branche en flocon ; les deux chemins donnent la même adresse sur toutes les lignes.
 
 **Paiements.** Ils sont exclus des faits : une commande peut avoir plusieurs paiements, qu'aucune règle ne permet de répartir entre ses articles. Ils restent disponibles dans `staging`.
 
@@ -16,8 +18,8 @@
 
 | Question | Indicateurs | Axes |
 |---|---|---|
-| Ventes | CA, nombre de commandes, panier moyen | mois, catégorie, État et région du client |
-| Livraison | délai moyen, taux de retard | État et région du client |
+| Ventes | CA, nombre de commandes, panier moyen | mois, catégorie, État du client |
+| Livraison | délai moyen, taux de retard | État du client |
 | Satisfaction | note moyenne | à temps ou en retard, tranche de retard |
 | Vendeurs | CA, nombre de commandes, note moyenne | vendeur, État du vendeur |
 

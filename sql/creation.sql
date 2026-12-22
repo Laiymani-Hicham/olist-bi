@@ -130,7 +130,6 @@ CREATE TABLE dw.dim_geography (
   zip_code_prefix text NOT NULL,
   city text NOT NULL,
   state char(2) NOT NULL,
-  region text NOT NULL,
   CONSTRAINT uq_geography UNIQUE(zip_code_prefix, city, state)
 );
 CREATE TABLE dw.dim_date (
@@ -141,11 +140,13 @@ CREATE TABLE dw.dim_date (
 );
 CREATE TABLE dw.dim_customer (
   customer_key integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  customer_unique_id text NOT NULL UNIQUE
+  customer_id text NOT NULL UNIQUE, customer_unique_id text,
+  geography_key integer REFERENCES dw.dim_geography(geography_key)
 );
 CREATE TABLE dw.dim_seller (
   seller_key integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-  seller_id text NOT NULL UNIQUE
+  seller_id text NOT NULL UNIQUE,
+  geography_key integer REFERENCES dw.dim_geography(geography_key)
 );
 CREATE TABLE dw.dim_product (
   product_key integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -211,8 +212,8 @@ CREATE TABLE dw.score_mecontentement (
   calculation_date timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP,
   -- True when the customer had already answered the survey before receiving the parcel.
   already_reviewed boolean NOT NULL DEFAULT false,
-  -- One current score per order. No foreign key: order_id is not unique in fact_sales.
-  PRIMARY KEY(order_id)
+  -- No foreign key: order_id is not unique in fact_sales.
+  PRIMARY KEY(order_id, calculation_date)
 );
 
 CREATE INDEX ix_fact_purchase_date ON dw.fact_sales(purchase_date_key);

@@ -76,16 +76,8 @@ TRUNCATE TABLE dw.fact_sales, dw.dim_customer, dw.dim_seller,
   dw.etl_rejects, dw.etl_audit, dw.quality_checks RESTART IDENTITY CASCADE;
 
 -- Geography is conformed: one row per unique postal-prefix/city/state combination.
-INSERT INTO dw.dim_geography(zip_code_prefix, city, state, region)
-SELECT DISTINCT COALESCE(zip,'Unknown'), COALESCE(city,'Unknown'), COALESCE(state,'??'),
-       CASE
-         WHEN state IN ('AC','AM','AP','PA','RO','RR','TO') THEN 'Norte'
-         WHEN state IN ('AL','BA','CE','MA','PB','PE','PI','RN','SE') THEN 'Nordeste'
-         WHEN state IN ('DF','GO','MS','MT') THEN 'Centro-Oeste'
-         WHEN state IN ('ES','MG','RJ','SP') THEN 'Sudeste'
-         WHEN state IN ('PR','RS','SC') THEN 'Sul'
-         ELSE 'Unknown'
-       END
+INSERT INTO dw.dim_geography(zip_code_prefix, city, state)
+SELECT DISTINCT COALESCE(zip,'Unknown'), COALESCE(city,'Unknown'), COALESCE(state,'??')
 FROM (
   SELECT customer_zip_code_prefix zip, customer_city city, customer_state state FROM staging.customers
   UNION
@@ -115,15 +107,22 @@ SELECT TO_CHAR(d,'YYYYMMDD')::integer, d,
        EXTRACT(YEAR FROM d)::integer
 FROM calendar;
 
--- One row per real person. customer_id changes with every order.
-INSERT INTO dw.dim_customer(customer_unique_id)
-SELECT DISTINCT customer_unique_id
-FROM staging.customers
-WHERE customer_unique_id IS NOT NULL;
+-- One row per customer_id. It changes with every order: count customer_unique_id to count people.
+INSERT INTO dw.dim_customer(customer_id, customer_unique_id, geography_key)
+SELECT c.customer_id, c.customer_unique_id, g.geography_key
+FROM staging.customers c
+LEFT JOIN dw.dim_geography g
+ ON g.zip_code_prefix=COALESCE(c.customer_zip_code_prefix,'Unknown')
+AND g.city=COALESCE(c.customer_city,'Unknown')
+AND g.state=COALESCE(c.customer_state,'??');
 
-INSERT INTO dw.dim_seller(seller_id)
-SELECT seller_id
-FROM staging.sellers;
+INSERT INTO dw.dim_seller(seller_id, geography_key)
+SELECT s.seller_id, g.geography_key
+FROM staging.sellers s
+LEFT JOIN dw.dim_geography g
+ ON g.zip_code_prefix=COALESCE(s.seller_zip_code_prefix,'Unknown')
+AND g.city=COALESCE(s.seller_city,'Unknown')
+AND g.state=COALESCE(s.seller_state,'??');
 
 INSERT INTO dw.dim_product(
  product_id, product_category_name, product_category_name_english,
@@ -172,8 +171,7 @@ SELECT oi.order_id, oi.order_item_id,
        )
 FROM staging.order_items oi
 LEFT JOIN staging.orders o ON o.order_id=oi.order_id
-LEFT JOIN staging.customers sc ON sc.customer_id=o.customer_id
-LEFT JOIN dw.dim_customer c ON c.customer_unique_id=sc.customer_unique_id
+LEFT JOIN dw.dim_customer c ON c.customer_id=o.customer_id
 LEFT JOIN dw.dim_seller s ON s.seller_id=oi.seller_id
 LEFT JOIN dw.dim_product p ON p.product_id=oi.product_id
 LEFT JOIN dw.dim_order_status st ON st.order_status=o.order_status
@@ -199,7 +197,7 @@ SELECT
  TO_CHAR(o.estimated_delivery_date::date,'YYYYMMDD')::integer,
  TO_CHAR(oi.shipping_limit_date::date,'YYYYMMDD')::integer,
  c.customer_key, s.seller_key, p.product_key, st.status_key,
- cg.geography_key, sg.geography_key,
+ c.geography_key, s.geography_key,
  oi.price, oi.freight_value,
  CASE WHEN o.delivered_customer_date IS NOT NULL AND o.purchase_timestamp IS NOT NULL
       THEN o.delivered_customer_date::date-o.purchase_timestamp::date END,
@@ -208,18 +206,8 @@ SELECT
  r.review_score
 FROM staging.order_items oi
 JOIN staging.orders o ON o.order_id=oi.order_id
-JOIN staging.customers sc ON sc.customer_id=o.customer_id
-JOIN dw.dim_customer c ON c.customer_unique_id=sc.customer_unique_id
-JOIN staging.sellers ss ON ss.seller_id=oi.seller_id
+JOIN dw.dim_customer c ON c.customer_id=o.customer_id
 JOIN dw.dim_seller s ON s.seller_id=oi.seller_id
-LEFT JOIN dw.dim_geography cg
- ON cg.zip_code_prefix=COALESCE(sc.customer_zip_code_prefix,'Unknown')
-AND cg.city=COALESCE(sc.customer_city,'Unknown')
-AND cg.state=COALESCE(sc.customer_state,'??')
-LEFT JOIN dw.dim_geography sg
- ON sg.zip_code_prefix=COALESCE(ss.seller_zip_code_prefix,'Unknown')
-AND sg.city=COALESCE(ss.seller_city,'Unknown')
-AND sg.state=COALESCE(ss.seller_state,'??')
 JOIN dw.dim_product p ON p.product_id=oi.product_id
 JOIN dw.dim_order_status st ON st.order_status=o.order_status
 LEFT JOIN tmp_one_review r ON r.order_id=o.order_id

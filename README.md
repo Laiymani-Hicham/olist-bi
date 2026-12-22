@@ -81,10 +81,10 @@ Le fichier de géolocalisation fourni avec le jeu de données n'est pas utilisé
 |---|---|
 | `fact_sales` | Prix, frais de port, délai de livraison, retard, note |
 | `dim_date` | Dimension à rôles multiples : achat, livraison, livraison estimée, etc. |
-| `dim_customer` | Client réel, identifié par `customer_unique_id` |
-| `dim_seller` | Vendeur |
+| `dim_customer` | Client de la commande (`customer_id`), personne réelle (`customer_unique_id`) et adresse |
+| `dim_seller` | Vendeur et adresse |
 | `dim_product` | Catégorie (portugais et anglais), poids, dimensions |
-| `dim_geography` | Code postal, ville, État et région du Brésil, à rôles multiples : client et vendeur |
+| `dim_geography` | Code postal, ville et État, à rôles multiples : client et vendeur |
 | `dim_order_status` | Statut de la commande |
 
 ![Schéma en étoile](design/schema_etoile.png)
@@ -93,17 +93,23 @@ Les choix de conception sont détaillés dans la [justification du schéma](desi
 
 ## Prédire l'insatisfaction
 
-Une forêt aléatoire estime, à la livraison, le risque qu'une commande reçoive une note de 1 ou 2. Elle porte sur les clients **encore contactables**, qui n'ont pas répondu à l'enquête avant de recevoir leur colis. Elle est entraînée sur les commandes passées jusqu'en avril 2018 et testée sur celles de mai à août 2018, où 8,5 % de ces clients sont mécontents.
+Une forêt aléatoire estime, à la livraison, le risque qu'une commande reçoive une note de 1 ou 2. Les modèles sont entraînés sur les commandes passées jusqu'en avril 2018 et testés sur celles de mai à août 2018, de deux façons :
 
-| Résultat sur la période de test | Précision | Rappel | F1 |
-|---|---:|---:|---:|
-| Règle simple : retard = mécontent | 15 % | 3 % | 0,05 |
-| Arbre de décision | 20 % | 34 % | 0,25 |
-| Forêt aléatoire | 19 % | 35 % | 0,24 |
+| Test | Modèle | Précision | Rappel | F1 |
+|---|---|---:|---:|---:|
+| **Toutes les commandes livrées** | Règle simple : retard = mécontent | 47 % | 20 % | 0,28 |
+| | Arbre de décision | 31 % | 42 % | 0,35 |
+| | Forêt aléatoire | 32 % | 41 % | 0,36 |
+| **Clients encore contactables** | Règle simple : retard = mécontent | 15 % | 3 % | 0,05 |
+| | Arbre de décision | 20 % | 34 % | 0,25 |
+| | Forêt aléatoire (retenue) | 19 % | 35 % | 0,24 |
+
+Le second test est plus difficile, mais plus utile. Il écarte les clients qui avaient déjà répondu à l'enquête avant de recevoir leur colis : leurs mauvaises notes sont faciles à prévoir, mais trop tard pour être évitées.
 
 - **Le score sert à prioriser** : parmi les 5 % de clients les plus à risque, 31 % sont réellement mécontents, soit 3,7 fois plus qu'au hasard. Sur 4 411 commandes signalées, 3 858 sont encore contactables.
 - **Plusieurs vendeurs, plus de risque** : 43 % de mécontents quand la commande est répartie entre plusieurs vendeurs, contre 8 % sinon.
 - **En cas de retard, il faut agir avant la livraison** : 62 % de mécontents, contre 9 % à temps, et 70 % de ces commandes sont notées avant l'arrivée du colis. Le premier contact doit partir dès que la date promise est dépassée.
+- **Une marge de progrès limitée** : d'autres algorithmes et des variables supplémentaires font passer le F1 de 0,24 à 0,26 au mieux. 71 % des mécontents ont commandé un seul article, livré à temps, et rien dans les données ne les signale clairement.
 
 ## Tableau de bord
 
